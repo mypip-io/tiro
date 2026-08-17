@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tiro: dictation scratchpad</title>
+  <meta name="description" content="Hold, speak, release, and the transcript is on your clipboard. Runs on your own Deepgram key.">
+  <!-- the app follows the system theme; both colours come from shared/design-tokens.json -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F6F1E7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15120D" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <!-- iOS ignores manifest icons for the home screen -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tiro">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/app.css">
+</head>
+<body>
+  <!-- One icon set, drawn once and referenced with <use>. Every glyph is a
+       24-unit box with 1.8 round strokes, so the tab bar, the toolbars and the
+       entry actions all read as one hand. The mark is the exception: it is the
+       app's own Tironian et from shared/design-tokens.json, scaled from its
+       48-unit box with the stroke weight matched to the rest. -->
+  <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-mark" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round">
+        <path d="M11 14 H37"/>
+        <path d="M30 14 C30 26 30 34 19 37"/>
+      </g>
+    </symbol>
+    <symbol id="i-waveform" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <path d="M4 10.5 v3"/><path d="M8 7.5 v9"/><path d="M12 4.5 v15"/>
+        <path d="M16 7.5 v9"/><path d="M20 10.5 v3"/>
+      </g>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8.4"/><path d="M12 7.2 V12 l3.4 2"/>
+      </g>
+    </symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M5 19.2 V13"/><path d="M12 19.2 V5.4"/><path d="M19 19.2 V9.6"/>
+      </g>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M4 8 h10 M18.4 8 H20"/><path d="M4 16 h3.6 M12 16 h8"/>
+        <circle cx="16.2" cy="8" r="2.2"/><circle cx="9.8" cy="16" r="2.2"/>
+      </g>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6 L20 20"/>
+      </g>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <path d="M6.5 6.5 l11 11 M17.5 6.5 l-11 11"/>
+      </g>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <rect x="8.4" y="8.4" width="11.2" height="11.2" rx="2.6"/>
+        <path d="M15.6 5.2 A2.6 2.6 0 0 0 13 4.4 H7 A2.6 2.6 0 0 0 4.4 7 v6 a2.6 2.6 0 0 0 .8 1.9"/>
+      </g>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.6 l4.6 4.4 L19 7" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4.8 6.8 h14.4"/><path d="M9.6 6.8 V5.2 A1 1 0 0 1 10.6 4.2 h2.8 a1 1 0 0 1 1 1 v1.6"/>
+        <path d="M6.6 6.8 l.8 11.4 A1.6 1.6 0 0 0 9 19.8 h6 a1.6 1.6 0 0 0 1.6-1.6 l.8-11.4"/>
+      </g>
+    </symbol>
+    <symbol id="i-share" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.8 v10.4"/><path d="M8.4 7.4 12 3.8 15.6 7.4"/>
+        <path d="M7.2 10.6 H5.8 A1.6 1.6 0 0 0 4.2 12.2 v6.4 A1.6 1.6 0 0 0 5.8 20.2 h12.4 a1.6 1.6 0 0 0 1.6-1.6 v-6.4 a1.6 1.6 0 0 0-1.6-1.6 H16.8"/>
+      </g>
+    </symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.4"/>
+        <path d="M4.6 7.6 L11 12.5 a1.6 1.6 0 0 0 2 0 L19.4 7.6"/>
+      </g>
+    </symbol>
+    <symbol id="i-message" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19.8 11.8 A7.2 7.2 0 0 1 12.4 18.8 a8.2 8.2 0 0 1-3.3-.7 L4.6 19.6 l1.3-3.8 A7.2 7.2 0 0 1 12.4 4.8 a7.2 7.2 0 0 1 7.4 7 Z"/>
+      </g>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4 v10.4"/><path d="M8 10.8 12 14.8 16 10.8"/><path d="M4.6 18.6 h14.8"/>
+      </g>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 15.2 V4.8"/><path d="M8 8.8 12 4.8 16 8.8"/><path d="M4.6 18.6 h14.8"/>
+      </g>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.8 12 S6.4 5.6 12 5.6 21.2 12 21.2 12 17.6 18.4 12 18.4 2.8 12 2.8 12 Z"/>
+        <circle cx="12" cy="12" r="2.9"/>
+      </g>
+    </symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9.9 6 A8.6 8.6 0 0 1 12 5.6 C17.6 5.6 21.2 12 21.2 12 a17 17 0 0 1-2.9 3.6"/>
+        <path d="M15.3 15.9 A8.4 8.4 0 0 1 12 18.4 C6.4 18.4 2.8 12 2.8 12 A16.6 16.6 0 0 1 6.4 7.7"/>
+        <path d="M9.9 9.9 a2.9 2.9 0 0 0 4.2 4.2"/><path d="M4.6 4.6 l14.8 14.8"/>
+      </g>
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="3.2" width="6" height="11" rx="3"/>
+        <path d="M5.4 11.4 A6.6 6.6 0 0 0 18.6 11.4"/><path d="M12 18 v2.8"/>
+      </g>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M12 5.4 v13.2 M5.4 12 h13.2" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <header class="app-head">
+    <div class="brand">
+      <svg class="mark" aria-hidden="true" focusable="false"><use href="#i-mark"/></svg>
+      <h1>Tiro</h1>
+    </div>
+    <!-- The one place the app says out loud what it is doing. role="status"
+         means a screen reader hears "recording" without anyone hunting for it. -->
+    <p class="status" id="head-status" role="status">ready</p>
+    <button class="btn-pill install-cta" id="install-btn" hidden>Install</button>
+  </header>
+
+  <main id="main">
+    <!-- ============================ record ============================ -->
+    <section class="view active" id="view-record" aria-labelledby="record-heading">
+      <h2 class="sr-only" id="record-heading">Dictate</h2>
+
+      <div class="card setup" id="setup-card" hidden>
+        <h3>Set up in one minute</h3>
+        <p>Tiro turns speech into punctuated text using <strong>your own Deepgram
+        API key</strong>. New Deepgram accounts include $200 of credit, which is around
+        430 hours; after that, dictation costs about 46 cents an hour.</p>
+        <ol>
+          <li>Create a free key at <a href="https://console.deepgram.com" target="_blank" rel="noopener">console.deepgram.com</a>
+            (<a href="/api-key/" target="_blank" rel="noopener">step by step, with pictures</a>)</li>
+          <li>Paste it below. It is stored <strong>on this device only</strong>, never on a server</li>
+        </ol>
+        <div class="field-row">
+          <label class="sr-only" for="setup-key">Deepgram API key</label>
+          <input type="password" id="setup-key" placeholder="Deepgram API key"
+                 autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn btn-accent" id="setup-save">Save &amp; test</button>
+        </div>
+        <p class="hint" id="setup-status" role="status"></p>
+      </div>
+
+      <div class="stage">
+        <!-- The halo is a sibling pinned to the button's own box (inset: 0), not
+             a thing positioned against the stage with a matching padding. That
+             is the whole reason it cannot drift out of register again, at any
+             viewport, whatever the layout above it does. -->
+        <div class="talk-wrap">
+          <div class="halo" id="halo"></div>
+          <button id="talk" class="talk" aria-describedby="talk-hint">
+            <svg class="talk-mark" aria-hidden="true" focusable="false"><use href="#i-mark"/></svg>
+            <span id="talk-label">Hold to talk</span>
+          </button>
+        </div>
+        <!-- Fixed-height slot: the timer replaces the hint in place, so the page
+             does not shift under your thumb the moment recording starts. -->
+        <div class="stage-meta">
+          <p class="hint" id="talk-hint">Hold and speak. A quick tap keeps it recording hands-free.</p>
+          <div class="take-meta" id="take-meta" hidden>
+            <p class="timer is-blank" id="timer">0:00</p>
+            <!-- The shortcut is aria-hidden: it is a reminder for people who can
+                 see the key, and it would otherwise make the button announce
+                 itself as "Discard Esc". -->
+            <button type="button" class="discard" id="discard">Discard<kbd aria-hidden="true">Esc</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="live" id="live" hidden aria-live="polite">
+        <p id="live-final"></p><p class="interim" id="live-interim"></p>
+      </div>
+
+      <div class="card result" id="result-card" hidden>
+        <div class="card-head">
+          <h3 class="caps">transcript</h3>
+        </div>
+        <p id="result-text" class="result-text"></p>
+        <div class="row">
+          <!-- The button is the confirmation: it becomes "Copied" and says so
+               where you are already looking, which a chip in the corner of the
+               card did not. Its label is set from app.js, so the two states
+               live in one place rather than one here and one there. -->
+          <button class="btn btn-accent" id="result-copy">
+            <svg aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span id="result-copy-label">Copy</span>
+          </button>
+          <button class="btn" id="result-share">
+            <svg aria-hidden="true" focusable="false"><use href="#i-share"/></svg>Share
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ history ============================ -->
+    <section class="view" id="view-history" aria-labelledby="history-heading">
+      <div class="view-head">
+        <h2 id="history-heading">History</h2>
+        <p class="hint" id="history-count"></p>
+      </div>
+
+      <div class="search">
+        <svg class="search-icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+        <label class="sr-only" for="history-search">Search history</label>
+        <input type="search" id="history-search" placeholder="Search transcripts"
+               autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="icon-btn search-clear" id="history-clear-search" hidden aria-label="Clear search">
+          <svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <div id="history-list" class="history-list"></div>
+
+      <p class="empty" id="history-empty" hidden>
+        <svg class="empty-icon" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg>
+        <span id="history-empty-text">Nothing here yet. Everything you dictate lands in history, on
+          this device only.</span>
+      </p>
+
+      <div class="row toolbar">
+        <button class="btn" id="history-export">
+          <svg aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Export JSONL
+        </button>
+        <button class="btn" id="history-import">
+          <svg aria-hidden="true" focusable="false"><use href="#i-upload"/></svg>Import
+        </button>
+        <input type="file" id="history-import-file" accept=".jsonl,.txt,application/jsonl,text/plain" hidden>
+      </div>
+    </section>
+
+    <!-- ============================ usage ============================ -->
+    <section class="view" id="view-usage" aria-labelledby="usage-heading">
+      <div class="view-head">
+        <h2 id="usage-heading">Usage</h2>
+        <p class="hint">A local estimate, this month</p>
+      </div>
+
+      <div class="stat-row">
+        <div class="card stat">
+          <span class="caps">this month</span><strong id="usage-minutes">0 min</strong><span class="hint">dictated</span>
+        </div>
+        <div class="card stat">
+          <span class="caps">est. cost</span><strong id="usage-cost">$0.00</strong><span class="hint" id="usage-rate"></span>
+        </div>
+        <div class="card stat">
+          <span class="caps">takes</span><strong id="usage-count">0</strong><span class="hint">this month</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="caps">minutes per day</h3></div>
+        <div class="daily-bars" id="daily-bars" role="img" aria-label="Minutes dictated per day this month"></div>
+        <div class="axis"><span id="daily-first">1</span><span id="daily-last">today</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="caps">versus subscriptions</h3></div>
+        <div id="compare-bars" class="compare"></div>
+        <p class="hint" id="usage-note"></p>
+      </div>
+
+      <p class="hint footnote">Worked out from local history, so it is an estimate rather than your
+        account balance. The real number lives in the
+        <a href="https://console.deepgram.com" target="_blank" rel="noopener">Deepgram console</a>.</p>
+    </section>
+
+    <!-- ============================ settings ============================ -->
+    <section class="view" id="view-settings" aria-labelledby="settings-heading">
+      <div class="view-head">
+        <h2 id="settings-heading">Settings</h2>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="caps">deepgram api key</h3>
+          <span class="badge" id="key-badge" hidden></span>
+        </div>
+        <p class="hint">Stored on this device only. <span id="key-storage-note">Never sent anywhere except directly to Deepgram.</span></p>
+        <div class="field-row">
+          <div class="field-wrap">
+            <label class="sr-only" for="settings-key">Deepgram API key</label>
+            <!-- "Deepgram API key", not "dg_…": main is right that a masked
+                 field wants a name rather than a format hint you cannot check -->
+            <input type="password" id="settings-key" placeholder="Deepgram API key"
+                   autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="icon-btn field-btn" id="settings-key-reveal" aria-label="Show key" aria-pressed="false">
+              <svg aria-hidden="true" focusable="false"><use href="#i-eye"/></svg>
+            </button>
+          </div>
+          <button class="btn btn-accent" id="settings-key-save">Save &amp; test</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="caps">spelling</h3></div>
+        <label class="toggle-row" for="set-canadian">
+          <span class="toggle-text">
+            Canadian spelling
+            <span class="hint" id="set-canadian-hint">Colour, centre, defence, kilometre, with
+            organize and recognize kept as they are, and postal codes spaced the way Canada Post
+            writes them.</span>
+          </span>
+          <input type="checkbox" id="set-canadian" class="switch">
+        </label>
+        <details class="rules">
+          <summary>Every change it makes</summary>
+          <p class="hint">Applied to the finished transcript on this device. Nothing is sent
+          anywhere to do it, and the list is the whole of it.</p>
+          <ul id="canadian-rules" class="rule-list"></ul>
+          <p class="hint" id="canadian-left-alone"></p>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="caps">microphone</h3></div>
+        <label class="toggle-row" for="set-warm">
+          <span class="toggle-text">
+            Keep the mic warm between takes
+            <span class="hint">Catches words spoken a moment before you press. The mic stays open
+            for 45 seconds after a take, so dictating two sentences in a row keeps it, and
+            anything longer lets go. While it is open, Bluetooth headphones stay in call mode and
+            everything else you play sounds worse.</span>
+          </span>
+          <input type="checkbox" id="set-warm" class="switch">
+        </label>
+        <div class="row">
+          <button class="btn" id="debug-wav">Record 5 s test clip</button>
+          <span class="hint" id="debug-wav-status" role="status"></span>
+        </div>
+      </div>
+
+      <div class="card" id="hotkey-card">
+        <div class="card-head"><h3 class="caps" id="hotkey-title">keyboard</h3></div>
+        <label class="toggle-row" id="hotkey-enable-row" for="set-hotkey-on">
+          <span class="toggle-text">Hold-to-talk key while this tab is focused</span>
+          <input type="checkbox" id="set-hotkey-on" class="switch">
+        </label>
+        <div class="field-row">
+          <label for="set-hotkey">Key</label>
+          <select id="set-hotkey">
+            <option value="AltRight">Right Alt</option>
+            <option value="ShiftRight">Right Shift</option>
+            <option value="ControlRight">Right Ctrl</option>
+            <option value="CapsLock">Caps Lock (advanced)</option>
+            <option value="ScrollLock">Scroll Lock</option>
+          </select>
+        </div>
+        <p class="hint" id="hotkey-note" hidden>The key works system-wide: hold it in any app and
+          Tiro pastes the transcript where your cursor is.</p>
+        <p class="hint" id="hotkey-altgr" hidden>Right Alt is <strong>AltGr</strong> on your
+          keyboard layout, which is how you type @ and the bracket keys, so Tiro leaves it
+          alone and uses Scroll Lock instead.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3 class="caps">data</h3></div>
+        <div class="row">
+          <button class="btn" id="settings-export">
+            <svg aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Export history
+          </button>
+          <button class="btn" id="settings-clear-history">Clear history</button>
+          <button class="btn danger" id="settings-clear-all">Clear everything</button>
+        </div>
+        <p class="hint">History and key live in this browser's storage. Export before you clear
+          site data, and keep in mind that iOS can evict PWA storage when space runs short.</p>
+      </div>
+
+      <div class="card" id="install-card" hidden>
+        <div class="card-head"><h3 class="caps">install</h3></div>
+        <p class="hint">Put Tiro on your home screen or taskbar: its own icon, full screen, and
+          storage the browser will not clear out from under it.</p>
+        <div class="row">
+          <button class="btn btn-accent" id="install-card-btn">
+            <svg aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>Add Tiro to my device
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="caps">about</h3>
+          <span class="version" id="about-version"></span>
+        </div>
+        <p class="hint">Tiro is a free, open dictation tool: hold, speak, and the transcript is on
+          your clipboard. There is no account and no server of ours in the middle; your key talks
+          straight to Deepgram.
+          <a href="https://github.com/mypip-io/tiro" target="_blank" rel="noopener">Source on GitHub</a>.</p>
+        <p class="hint">Quote the version above if you report a problem, so we know which build
+          you are on.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Live region: it stays in the DOM empty rather than being added on demand,
+       which is what makes an assistive technology announce the next message. -->
+  <div class="toast" id="toast" role="status" data-open="false">
+    <span class="dot" id="toast-dot"></span><span id="toast-text"></span>
+    <button class="toast-action" id="toast-action" hidden></button>
+    <button class="icon-btn toast-dismiss" id="toast-dismiss" hidden aria-label="Not now">
+      <svg aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+
+  <!-- Install sheet. One tap on Chromium; the honest Share → Add to Home Screen
+       walkthrough on iOS, where no install API exists. Filled in by src/install.js. -->
+  <div class="sheet" id="install-sheet" hidden>
+    <div class="sheet-panel" id="install-panel" tabindex="-1" role="dialog" aria-modal="true"
+         aria-labelledby="install-title">
+      <h2 id="install-title">Add Tiro to your device</h2>
+      <p class="hint" id="install-lede"></p>
+      <div id="install-visual" hidden></div>
+      <ol class="install-steps" id="install-steps"></ol>
+      <div class="row">
+        <button class="btn btn-accent" id="install-do" hidden>Install</button>
+        <button class="btn btn-accent" id="install-copy" hidden>Copy link</button>
+        <button class="btn" id="install-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share sheet. The rows are built by src/share.js, because which of them
+       can work at all depends on the device. -->
+  <div class="sheet" id="share-sheet" hidden>
+    <div class="sheet-panel" id="share-panel" tabindex="-1" role="dialog" aria-modal="true"
+         aria-labelledby="share-title">
+      <h2 id="share-title">Share transcript</h2>
+      <p class="share-preview" id="share-preview"></p>
+      <div class="share-targets" id="share-targets"></div>
+      <div class="row">
+        <button class="btn" id="share-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button class="tab active" data-view="record" aria-current="page">
+      <span class="tab-icon"><svg aria-hidden="true" focusable="false"><use href="#i-waveform"/></svg></span>
+      <span class="tab-label">Dictate</span>
+    </button>
+    <button class="tab" data-view="history">
+      <span class="tab-icon"><svg aria-hidden="true" focusable="false"><use href="#i-clock"/></svg></span>
+      <span class="tab-label">History</span>
+    </button>
+    <button class="tab" data-view="usage">
+      <span class="tab-icon"><svg aria-hidden="true" focusable="false"><use href="#i-chart"/></svg></span>
+      <span class="tab-label">Usage</span>
+    </button>
+    <button class="tab" data-view="settings">
+      <span class="tab-icon"><svg aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg></span>
+      <span class="tab-label">Settings</span>
+    </button>
+  </nav>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

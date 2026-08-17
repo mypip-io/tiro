@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F1E7">
+  <title>Tiro: hold a key, speak, done</title>
+  <meta name="description" content="Free, open dictation for Mac, Windows and your phone. Hold a key, speak, and punctuated text lands where your cursor is. Talking is about three times faster than typing, and on your own Deepgram key it costs about 46 cents an hour with no subscription.">
+  <link rel="icon" href="favicon-32.png" type="image/png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    /* Forum palette; keep in sync with shared/design-tokens.json. The mono face in
+       that file is for the apps, and this page is serif and sans only. */
+    :root {
+      --paper-50: #FCFAF4; --paper-100: #F6F1E7; --paper-200: #EFE8D9; --paper-300: #E4DAC6;
+      --ink-950: #14110B; --ink-900: #1F1A12; --ink-500: #756B57; --ink-400: #948A74; --ink-300: #B4AB96;
+      --clay-600: #9C3126; --clay-500: #B23A2E; --clay-400: #C85A4C; --clay-100: #F3E1DC;
+      --green-600: #3F6B47; --green-100: #E1EBDF;
+      --border: rgba(31, 26, 18, 0.16); --border-subtle: rgba(31, 26, 18, 0.09);
+      --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+      /* One gutter, one gap, one section rhythm, all three scaling with the viewport
+         so the phone layout is the same design, not a squeezed desktop. */
+      --gutter: clamp(20px, 5.5vw, 32px);
+      --gap: clamp(12px, 2.4vw, 16px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    * { margin: 0; padding: 0; }
+
+    html {
+      -webkit-text-size-adjust: 100%;   /* stop iOS inflating text in landscape */
+      scroll-behavior: smooth;
+      color-scheme: light;
+    }
+    body {
+      background: var(--paper-100); color: var(--ink-900);
+      font-family: var(--sans); font-size: 16px; line-height: 1.55;
+      overflow-wrap: break-word;        /* long URLs must never widen the page */
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: rgba(178, 58, 46, 0.12);
+    }
+    svg { max-width: 100%; }
+    a { color: var(--clay-600); text-underline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--clay-500); outline-offset: 2px; border-radius: 4px; }
+    [hidden] { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+
+    /* The container owns the horizontal gutter and nothing else. Sections set only
+       padding-block, so a section rule can never wipe out the side margin. */
+    .wrap {
+      width: 100%; max-width: 920px; margin-inline: auto;
+      padding-inline: var(--gutter);
+      padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+    }
+
+    /* ---- header ---- */
+    .site-header { padding-block: 14px; }
+    .site-header .wrap { display: flex; align-items: center; gap: 10px; }
+    .mark { width: 26px; height: 26px; flex: none; color: var(--clay-500); }
+    .brand { font-family: var(--serif); font-size: 21px; color: var(--ink-950); }
+    .site-nav { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+    .site-nav a {
+      display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px;
+      font-size: 14px; color: var(--ink-500); text-decoration: none; border-radius: 8px;
+    }
+    .site-nav a:hover { color: var(--clay-600); }
+
+    /* ---- hero ---- */
+    .hero { padding-block: clamp(26px, 7vw, 54px) clamp(4px, 2vw, 14px); text-align: center; }
+    .hero h1 {
+      font-family: var(--serif); font-weight: 500;
+      font-size: clamp(29px, 7.2vw, 52px); line-height: 1.1; letter-spacing: -0.01em;
+      color: var(--ink-950); text-wrap: balance;
+    }
+    .hero h1 em { font-style: normal; color: var(--clay-500); }
+    .hero .lede {
+      max-width: 33em; margin: clamp(14px, 3vw, 20px) auto 0;
+      font-size: clamp(15.5px, 1.7vw, 17.5px); color: var(--ink-500); text-wrap: pretty;
+    }
+    .price {
+      display: inline-block; margin-top: clamp(14px, 3vw, 18px);
+      font-size: 12.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+      color: var(--green-600); background: var(--green-100); border-radius: 999px; padding: 6px 14px;
+    }
+
+    /* ---- download cards ---- */
+    #downloads { padding-block: clamp(26px, 5.5vw, 36px) 4px; scroll-margin-top: 12px; }
+
+    .dl-grid { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+    /* once detection folds the rest away, the one card left should not stretch
+       the full 920px, because a lone wide card reads as a banner rather than a choice */
+    .dl-grid > .dl:only-child { max-width: 460px; margin-inline: auto; }
+    @media (min-width: 600px) {
+      .dl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      /* an odd card left alone on the last row spans it rather than sitting half-empty */
+      .dl-grid > .dl:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    @media (min-width: 880px) {
+      .dl-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+      .dl-grid > .dl:last-child:nth-child(odd) { grid-column: auto; }
+    }
+
+    .dl {
+      min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: clamp(20px, 4.5vw, 24px); text-align: center;
+      display: flex; flex-direction: column; gap: 7px;
+      box-shadow: 0 1px 2px rgba(31, 26, 18, 0.04);
+    }
+    .dl.suggested {
+      border-color: var(--clay-400);
+      box-shadow: 0 0 0 1px var(--clay-400), 0 8px 22px rgba(178, 58, 46, 0.10);
+    }
+    .dl .caps {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase;
+      color: var(--ink-400);
+    }
+    .dl h2 {
+      font-family: var(--serif); font-weight: 500;
+      font-size: clamp(20px, 2.4vw, 23px); line-height: 1.2; color: var(--ink-950);
+    }
+    .dl p { font-size: 14.5px; color: var(--ink-500); flex: 1; text-wrap: pretty; }
+    .dl .detected { font-size: 12px; font-weight: 500; color: var(--green-600); }
+    .dl .detected:empty { display: none; }
+    .dl .fine { margin-top: 2px; }
+    .fine { font-size: 12.5px; line-height: 1.5; color: var(--ink-400); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 100%; min-height: 48px; margin-top: 6px; padding: 12px 18px;
+      background: var(--clay-500); color: var(--paper-50);
+      font-size: 15px; font-weight: 600; text-decoration: none; border-radius: 10px;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--clay-600); }
+    .btn.ghost { background: #fff; color: var(--ink-900); border: 1px solid var(--border); }
+    .btn.ghost:hover { background: var(--paper-50); border-color: var(--ink-300); }
+
+    /* ---- disclosures: other platforms, first-launch notes ---- */
+    /* The notes sit at the foot of the page on purpose. Whoever needs them is looking
+       for them; everyone else should meet the argument for Tiro first. */
+    .others { padding-block: 10px 0; }
+    .notes { padding-block: 0 clamp(34px, 7vw, 52px); }
+
+    summary { cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: ""; width: 7px; height: 7px; flex: none;
+      border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+      transform: translateY(-2px) rotate(45deg); transition: transform 0.15s ease;
+    }
+    details[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+
+    .others > summary {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; font-size: 14px; color: var(--ink-500);
+    }
+    .others > summary:hover { color: var(--clay-600); }
+    .others .dl-grid { padding-top: 4px; }
+
+    .notes details { background: #fff; border: 1px solid var(--border); border-radius: 14px; }
+    .notes summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      min-height: 52px; padding: 12px clamp(16px, 4vw, 20px);
+      font-size: 14.5px; font-weight: 600; color: var(--ink-900);
+    }
+    .notes .note-body {
+      display: grid; gap: 14px;
+      padding: 2px clamp(16px, 4vw, 20px) clamp(16px, 4vw, 18px);
+      border-top: 1px solid var(--border-subtle); margin-top: 2px; padding-top: 14px;
+    }
+    .notes .note-body > div { font-size: 13.5px; line-height: 1.55; color: var(--ink-500); }
+    .notes .note-body strong { display: block; color: var(--ink-950); font-size: 13px; margin-bottom: 2px; }
+
+    /* ---- what it gives back: the two panels and the price table ---- */
+    .value { padding-block: clamp(34px, 6.5vw, 56px) 0; }
+    .value-grid { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+    @media (min-width: 600px) { .value-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .panel {
+      min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: clamp(20px, 4.5vw, 26px);
+    }
+    .panel .stat {
+      display: block; font-family: var(--serif); font-weight: 500;
+      font-size: clamp(36px, 7.4vw, 46px); line-height: 1; color: var(--clay-500);
+    }
+    .panel strong { display: block; font-size: 15.5px; color: var(--ink-950); margin: 10px 0 6px; }
+    .panel p { font-size: 14.5px; color: var(--ink-500); text-wrap: pretty; }
+    /* these two carry real numbers rather than housekeeping, so they take the
+       darker ink and clear 4.5:1 against the paper */
+    .panel .fine, .compare-note { color: var(--ink-500); }
+    .panel .fine { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border-subtle); }
+
+    /* The comparison is the argument, so it stays a real table. On a narrow screen it
+       scrolls inside its own box rather than widening the page. */
+    .compare {
+      margin-top: var(--gap); overflow-x: auto; -webkit-overflow-scrolling: touch;
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    }
+    .compare table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    /* Table captions take the serif, like every other heading here. They used to be
+       11px uppercase tracked out to 0.13em, which reads as a monospaced technical
+       label rather than as this page's voice — the page has no mono face at all. */
+    .compare caption {
+      text-align: left; padding: clamp(15px, 3.4vw, 18px) clamp(16px, 3.6vw, 20px) 11px;
+      font-family: var(--serif); font-size: clamp(17px, 2.5vw, 19px); font-weight: 500;
+      letter-spacing: 0; text-transform: none; color: var(--ink-950);
+    }
+    .compare th, .compare td { padding: 11px clamp(13px, 3vw, 20px); text-align: right; }
+    .compare thead th { font-size: 12px; font-weight: 600; color: var(--ink-400); white-space: nowrap; }
+    .compare tbody th { text-align: left; font-weight: 500; color: var(--ink-900); }
+    .compare tbody td { color: var(--ink-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .compare tbody tr + tr :is(th, td) { border-top: 1px solid var(--border-subtle); }
+    .compare tbody .me { background: var(--clay-100); }
+    .compare tbody .me :is(th, td) { color: var(--clay-600); font-weight: 600; }
+    .compare-note { margin-top: 10px; }
+
+    /* The feature table compares words rather than figures, so it ranges left and is
+       allowed to wrap. Here it is a whole column that is ours, not a row: the highlight
+       is only a signpost, and every cell still says which product it means in words,
+       so nothing depends on seeing the colour. */
+    .compare-feat { margin-top: clamp(14px, 2.6vw, 20px); }
+    /* These need to out-specify `.compare tbody td`, which sets nowrap for the figures in
+       the cost table above. `:is()` takes its most specific argument, so a bare
+       `:is(th, td)` loses that battle and the answers run into the next column. */
+    .compare-feat thead th,
+    .compare-feat tbody th,
+    .compare-feat tbody td { text-align: left; white-space: normal; }
+    /* Widths come from the colgroup, not from content: left to itself the table gives the
+       row labels whatever the longest answer does not want, and they end up in a column
+       four words wide. */
+    /* min-width keeps the three columns readable on a phone; the wrapper's overflow-x
+       turns the overflow into a scroll inside the card rather than widening the page. */
+    .compare-feat table { table-layout: fixed; min-width: 580px; }
+    .compare-feat :is(thead th, tbody td):first-of-type { background: var(--clay-100); }
+    .compare-feat tbody td:first-of-type { color: var(--clay-600); font-weight: 600; }
+    .compare-feat tbody td { font-variant-numeric: normal; }
+    /* Row-label icons. Decorative only — every row still says in words what it is
+       about, so the icon carries no meaning of its own and is hidden from assistive
+       tech. Stroked in currentColor at the label's own ink, sized in ch so they
+       track the text if it scales. */
+    /* The flex box is an inner span, never the th itself: a th set to flex stops being
+       a table-cell, and the colgroup widths above stop applying to it. */
+    .compare-feat tbody th > span { display: flex; align-items: flex-start; gap: 9px; }
+    .compare-feat .ico {
+      flex: none; width: 17px; height: 17px; stroke: var(--ink-400); fill: none;
+      stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+      transform: translateY(3px);
+    }
+    /* A row where the honest answer is "they do, we don't". Marked so it reads as
+       deliberate rather than as an oversight. */
+    .compare-feat tbody .theirs td:first-of-type { color: var(--ink-500); font-weight: 500; }
+
+    /* ---- how it works ---- */
+    .how { padding-block: clamp(34px, 6.5vw, 56px) clamp(24px, 5vw, 40px); }
+    .how h3, .facts h3, .value h3 {
+      font-family: var(--serif); font-weight: 500;
+      font-size: clamp(22px, 3.4vw, 28px); color: var(--ink-950);
+      text-align: center; margin-bottom: clamp(18px, 3.4vw, 26px); text-wrap: balance;
+    }
+    .steps { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+    @media (min-width: 520px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 880px) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .step {
+      min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: clamp(16px, 3.6vw, 20px);
+    }
+    .step .n { font-family: var(--serif); font-size: 15px; color: var(--clay-400); }
+    .step strong { display: block; font-size: 15px; color: var(--ink-950); margin: 4px 0 4px; }
+    .step p { font-size: 13.5px; color: var(--ink-500); text-wrap: pretty; }
+
+    /* ---- getting a key: the signpost ---- */
+    .keycta { padding-block: clamp(4px, 1.5vw, 10px) clamp(30px, 6vw, 48px); scroll-margin-top: 12px; }
+    .keycta-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: clamp(18px, 4vw, 24px);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 14px var(--gap);
+    }
+    /* min-width:0 so a long line wraps inside the box instead of widening it, and
+       flex:1 so the button is pushed to the far end on a wide screen */
+    .keycta-text { flex: 1 1 300px; min-width: 0; }
+    .keycta-text strong { display: block; font-size: 16px; color: var(--ink-950); }
+    .keycta-text p { margin-top: 4px; font-size: 14px; color: var(--ink-500); text-wrap: pretty; }
+    /* the .btn default is full width, which is right in a download card and wrong here */
+    .keycta .btn { flex: none; width: auto; margin-top: 0; padding-inline: 24px; }
+    @media (max-width: 519px) { .keycta .btn { width: 100%; } }
+
+    /* ---- fine print ---- */
+    .facts { padding-block: 0 clamp(24px, 5vw, 36px); }
+    .facts ul { max-width: 660px; margin-inline: auto; list-style: none; display: grid; gap: 10px; }
+    .facts li {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: clamp(13px, 3vw, 15px) clamp(16px, 3.6vw, 20px);
+      font-size: 14.5px; color: var(--ink-500); text-wrap: pretty;
+    }
+    .facts li strong { color: var(--ink-950); }
+
+    /* ---- footer ---- */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding-block: clamp(18px, 4vw, 26px) clamp(30px, 6vw, 44px);
+    }
+    .site-footer .wrap {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+      font-size: 13px; color: var(--ink-400);
+    }
+    .site-footer a { color: var(--ink-500); text-decoration: none; padding-block: 6px; }
+    .site-footer a:hover { color: var(--clay-600); }
+    /* stamped by scripts/gen-version.mjs, text and href together; sits at the far end
+       of the row, and wraps under the links rather than crowding them on a narrow
+       screen. It links to its own tag, not to /latest: the number names what this page
+       describes, so clicking it has to reach those notes and not whatever shipped since. */
+    .site-footer .version { margin-left: auto; font-size: 12.5px; letter-spacing: 0.04em; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round">
+          <path d="M11 14 H37"/><path d="M30 14 C30 26 30 34 19 37"/>
+        </g>
+      </svg>
+      <span class="brand">Tiro</span>
+      <nav class="site-nav">
+        <a href="#downloads">Download</a>
+        <a href="/api-key/">Get a key</a>
+        <a href="https://github.com/mypip-io/tiro">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <h1>Hold a key. Speak.<br><em>Punctuated text</em>, where your cursor is.</h1>
+      <p class="lede">A free, open dictation tool for Mac, Windows and your phone.
+        It runs on your own Deepgram key, so there is no account to make and no
+        server of ours in the middle.</p>
+      <span class="price">≈ 46¢ an hour · no subscription</span>
+    </div>
+  </section>
+
+  <section class="wrap dl-grid" id="downloads">
+    <div class="dl" id="dl-windows">
+      <span class="caps">Windows 10 &amp; 11</span>
+      <h2>Tiro for Windows</h2>
+      <p>A tray app. Hold <strong>Right&nbsp;Alt</strong> in any application and the transcript
+        is pasted into the box you were already typing in. One file, no installer.</p>
+      <a class="btn" id="win-download" href="https://github.com/mypip-io/tiro/releases/latest/download/Tiro-Windows-x64.exe">Download for Windows</a>
+      <span class="detected"></span>
+      <span class="fine">A single <strong>.exe</strong>. Run it and it offers to add itself to your Start menu.</span>
+    </div>
+
+    <div class="dl" id="dl-mac">
+      <span class="caps">macOS 13+</span>
+      <h2>Tiro for Mac</h2>
+      <p>A menu-bar app. Hold <strong>Fn</strong> anywhere and dictate into any app.
+        One universal file for Apple Silicon and Intel.</p>
+      <a class="btn" href="https://github.com/mypip-io/tiro/releases/latest/download/Tiro-macOS.zip">Download for Mac</a>
+      <span class="detected"></span>
+      <span class="fine">Unsigned, so the first launch needs <strong>Open&nbsp;Anyway</strong> in System Settings.</span>
+    </div>
+
+    <div class="dl" id="dl-web">
+      <span class="caps">iPhone, Android, Linux</span>
+      <h2>Tiro Web</h2>
+      <p>A dictation scratchpad. Hold the button, speak, and the transcript is on your
+        clipboard before you lift your thumb. Installs to the home screen.</p>
+      <a class="btn ghost" href="/app/" id="web-link">Open the web app</a>
+      <span class="detected"></span>
+      <span class="fine" id="web-install-note">Nothing to download. Open it, then use the
+        <strong>Install</strong> button in the top corner to add it to your home screen.</span>
+      <span class="fine">It cannot type into other apps, so you paste. Browsers do not allow anything else.</span>
+    </div>
+  </section>
+
+  <details class="wrap others" id="other-platforms" hidden>
+    <summary>Other platforms</summary>
+    <div class="other-grid dl-grid"></div>
+  </details>
+
+  <section class="value wrap">
+    <h3>Two things you get back</h3>
+    <div class="value-grid">
+      <div class="panel">
+        <span class="stat">3×</span>
+        <strong>Faster than your hands</strong>
+        <p>Most people type around 40 words a minute and talk around 150. The message
+          that takes four minutes to write takes about ninety seconds to say, and you
+          are looking at the screen the whole time instead of the keyboard.</p>
+        <p class="fine">A thousand words a day is roughly eighteen minutes back, every
+          day. Over a working year that is about seventy-five hours.</p>
+      </div>
+      <div class="panel">
+        <span class="stat">46¢</span>
+        <strong>An hour, at cost</strong>
+        <p>You buy the minutes you actually speak, straight from Deepgram, at the price
+          Deepgram charges everyone. No subscription, no seat, no plan to remember to
+          cancel, and no month where you pay for silence.</p>
+        <p class="fine">A new Deepgram account comes with $200 of credit: around 430
+          hours of dictation before you spend anything of your own.</p>
+      </div>
+    </div>
+
+    <div class="compare">
+      <table>
+        <caption>What a month of dictation costs</caption>
+        <thead>
+          <tr><td></td><th scope="col">1 hour</th><th scope="col">10 hours</th></tr>
+        </thead>
+        <tbody>
+          <tr class="me"><th scope="row">Tiro, on your own key</th><td>$0.46</td><td>$4.62</td></tr>
+          <tr><th scope="row">Wispr Flow Pro</th><td>$15.00</td><td>$15.00</td></tr>
+          <tr><th scope="row">superwhisper Pro</th><td>$8.49</td><td>$8.49</td></tr>
+          <tr><th scope="row">Aqua Voice Pro</th><td>$8.00</td><td>$8.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine compare-note"><strong>Method.</strong> Deepgram Nova-3 streaming on the
+      <a href="https://deepgram.com/pricing">pay-as-you-go tier</a> at $0.0077 a minute, billed
+      by the second, checked August 2026 — the rate the web and Windows apps pay. The Mac app
+      uses Deepgram's pre-recorded endpoint at $0.0043 a minute, so it costs about $0.26 an hour
+      rather than 46¢. Competitor prices are each vendor's own list price for a single monthly
+      seat. Past about 32 hours a month — an hour of solid dictation every single day — a $15
+      subscription becomes the cheaper way to buy it.</p>
+
+    <!-- Ground rules for this table, so it stays defensible as both products move:
+         every claim in the Wispr Flow column is something Wispr Flow documents about
+         itself — its price, its free-plan cap, its context awareness, its AI cleanup,
+         the platforms it ships on. Nothing here rests on a third-party benchmark or on
+         a disputed report, and no row describes a competitor's behaviour that they
+         have not published themselves. The last two rows are ones we lose; they stay.
+         See docs/COMPETITIVE.md for the sources and the confidence grading. -->
+    <!-- One sprite, referenced by <use> per row, so ten icons cost one definition.
+         aria-hidden throughout: each repeats its row label rather than adding to it. -->
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <defs>
+        <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v9.2M14.4 9.6a2.6 2.6 0 0 0-2.4-1.4c-1.4 0-2.4.8-2.4 1.9s.9 1.6 2.4 1.9 2.4.8 2.4 1.9-1 1.9-2.4 1.9a2.6 2.6 0 0 1-2.4-1.4"/></symbol>
+        <symbol id="i-credit" viewBox="0 0 24 24"><rect x="3" y="5.6" width="18" height="12.8" rx="2.2"/><path d="M3 10h18"/></symbol>
+        <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.6"/><path d="M5.4 19.4a6.6 6.6 0 0 1 13.2 0"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><circle cx="6.8" cy="12" r="3.8"/><path d="M10.6 12H21M18 12v3.4M14.4 12v2.6"/></symbol>
+        <symbol id="i-screen" viewBox="0 0 24 24"><rect x="2.8" y="4.4" width="18.4" height="12.4" rx="2"/><path d="M8.6 20.4h6.8M12 16.8v3.6"/></symbol>
+        <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10-10a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20Z"/><path d="M13.6 8.2 16.8 11.4"/></symbol>
+        <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.4 8.6-4.6 3.6 4.6 3.6M15.6 8.6l4.6 3.6-4.6 3.6M13.4 5.4l-2.8 13.2"/></symbol>
+        <symbol id="i-devices" viewBox="0 0 24 24"><rect x="2.6" y="5" width="12.4" height="9.4" rx="1.8"/><rect x="16.6" y="9.6" width="4.8" height="9.4" rx="1.4"/><path d="M6.6 18h5.2"/></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.6" y="2.8" width="10.8" height="18.4" rx="2.4"/><path d="M10.6 5.8h2.8"/></symbol>
+        <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.6 9.2a14 14 0 0 1 18.8 0M6 12.8a9.2 9.2 0 0 1 12 0M9.4 16.4a4.4 4.4 0 0 1 5.2 0"/><circle cx="12" cy="19.8" r=".9" fill="currentColor" stroke="none"/></symbol>
+      </defs>
+    </svg>
+
+    <div class="compare compare-feat">
+      <table>
+        <caption>Everything else, side by side</caption>
+        <colgroup><col style="width:25%"><col style="width:39%"><col style="width:36%"></colgroup>
+        <thead>
+          <tr><td></td><th scope="col">Tiro</th><th scope="col">Wispr Flow Pro</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg>What you pay</span></th>
+            <td>46¢ an hour, at cost</td><td>$15 a month, whether you speak or not</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-credit"/></svg>Before you pay anything</span></th>
+            <td>$200 of Deepgram credit, around 430 hours</td><td>2,000 words a week, about 13 minutes</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-person"/></svg>Account</span></th>
+            <td>None. There is nothing to sign into</td><td>Required</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>Whose API key</span></th>
+            <td>Yours, and it never leaves your device</td><td>Not supported</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg>Reads your screen</span></th>
+            <td>Never. Audio goes to Deepgram, nothing else goes anywhere</td>
+            <td>Yes, for context awareness</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>Rewrites what you said</span></th>
+            <td>No. The transcript is what was heard</td><td>Yes, an AI cleanup pass</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg>Source code</span></th>
+            <td>MIT, all of it, on GitHub</td><td>Closed</td></tr>
+          <tr><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-devices"/></svg>Linux and iPad</span></th>
+            <td>Both, through the web app</td><td>Neither</td></tr>
+          <tr class="theirs"><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>Types straight into any iPhone app</span></th>
+            <td>No — you get the transcript on your clipboard and paste it</td>
+            <td>Yes, through a keyboard extension</td></tr>
+          <tr class="theirs"><th scope="row"><span><svg class="ico" aria-hidden="true"><use href="#i-wifi"/></svg>Works with no internet</span></th>
+            <td>No</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine compare-note"><strong>Method.</strong> Every Wispr Flow cell is drawn from
+      what Wispr Flow publishes about itself, checked August 2026: its
+      <a href="https://wisprflow.ai/pricing">pricing page</a> for the $15/month and the
+      2,000-words-a-week free cap, and its
+      <a href="https://docs.wisprflow.ai/">help centre</a> for context awareness, the AI cleanup
+      pass and the platforms it ships on. No row uses a third-party benchmark, so there are no
+      accuracy, latency or memory figures here — every such number in circulation was published
+      by a company selling a rival. The last two rows are the ones we lose: dictating straight
+      into another app on an iPhone needs a native keyboard extension, which a web app cannot
+      be, and neither product transcribes without a connection.</p>
+  </section>
+
+  <section class="how wrap">
+    <h3>How it works</h3>
+    <div class="steps">
+      <div class="step"><span class="n">01</span><strong>Get a Deepgram key</strong>
+        <p>Free from Deepgram's console. New accounts include credit for hundreds of hours.
+          <a href="/api-key/">How to find it</a>.</p></div>
+      <div class="step"><span class="n">02</span><strong>Paste it into Tiro</strong>
+        <p>The key stays on your device. Tiro has no server, so nobody else ever holds it.</p></div>
+      <div class="step"><span class="n">03</span><strong>Hold, speak, release</strong>
+        <p>The mic is always warm, so even the first word is caught. A quick tap records hands-free.</p></div>
+      <div class="step"><span class="n">04</span><strong>Text lands finished</strong>
+        <p>Punctuation, capitalisation, emails and numbers formatted, pasted where you were typing.</p></div>
+    </div>
+  </section>
+
+  <!-- Getting a key is the only step anyone gets stuck on, and the walkthrough for it
+       is a whole page. This is the signpost to it, not a second copy of it. -->
+  <section class="wrap keycta" id="api-key">
+    <div class="keycta-box">
+      <div class="keycta-text">
+        <strong>Never made an API key before?</strong>
+        <p>Five steps with pictures, from signing up to pasting it into Tiro. About two
+          minutes, and Deepgram does not ask for a card.</p>
+      </div>
+      <a class="btn" href="/api-key/">Show me how</a>
+    </div>
+  </section>
+
+  <section class="facts wrap">
+    <h3>The honest fine print</h3>
+    <ul>
+      <li><strong>Your key, your bill.</strong> There is no Tiro account and no Tiro server.
+        Audio goes from your machine to Deepgram on your own key, and the bill is theirs
+        to send, not ours.</li>
+      <li><strong>No Electron.</strong> The Mac app is native Swift; Windows uses the Edge WebView
+        already on the machine. Small binaries, no bundled browser.</li>
+      <li><strong>Your history stays local.</strong> One plain JSONL file you can grep, export,
+        and carry between the Mac, Windows and web versions.</li>
+      <li><strong>Open source, MIT.</strong> Every line is on GitHub and the build is one script,
+        so you can compile it yourself rather than trust a download.</li>
+    </ul>
+  </section>
+
+  <section class="wrap notes">
+    <details>
+      <summary>Notes for the first launch</summary>
+      <div class="note-body">
+        <div id="win-arm-note" hidden>
+          <strong>Your PC is ARM-based</strong>
+          The button now offers the native ARM64 build, with no emulation. The
+          <a href="https://github.com/mypip-io/tiro/releases/latest/download/Tiro-Windows-x64.exe">x64 build</a>
+          also works if you prefer it.
+        </div>
+        <div id="win10-note" hidden>
+          <strong>Windows 10</strong>
+          You may also need Microsoft's free
+          <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 runtime</a>.
+          Tiro checks on first run and offers it if it is missing. Windows 11 already has it.
+        </div>
+        <div>
+          <strong>Windows: where it puts itself</strong>
+          Running the download starts Tiro straight away and then asks whether to install it.
+          Saying yes copies it to your own user folder, no administrator rights needed, and adds
+          it to the Start menu, which is where Windows lets you pin it to the taskbar. Saying no
+          keeps it portable. Either way it uninstalls from Apps and Features.
+        </div>
+        <div>
+          <strong>Windows: SmartScreen</strong>
+          The first run of anything downloaded can be interrupted. Choose More info → Run anyway,
+          or right-click the file → Properties → tick <strong>Unblock</strong> first. Installing
+          clears that mark, so it only ever happens once. Here is
+          <a href="https://github.com/mypip-io/tiro/blob/main/docs/SIGNING.md">why it shows up</a>.
+        </div>
+        <div>
+          <strong>Mac: opening an unsigned app</strong>
+          System Settings → Privacy &amp; Security → Open Anyway. On macOS 14 and earlier,
+          right-click the app and choose Open.
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>MIT licensed</span>
+      <a href="https://github.com/mypip-io/tiro">Source</a>
+      <a href="https://github.com/mypip-io/tiro/releases">All releases</a>
+      <a class="version" href="https://github.com/mypip-io/tiro/releases/latest">v1.6.0</a>
+    </div>
+  </footer>
+
+  <script>
+    // Lead with the download that fits the visitor's machine, and keep the rest
+    // one click away. Detection only ever *reorders* what is already on the page:
+    // if it guesses wrong, or JavaScript never runs, every download stays visible
+    // and reachable. Nothing here is sent anywhere; it all stays in the browser.
+    (function () {
+      var ua = navigator.userAgent;
+      var data = navigator.userAgentData;
+
+      var isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+                  // iPadOS reports itself as a Mac; the touch points give it away
+                  (/Mac/i.test(ua) && navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/i.test(ua);
+      var isMac = !isIOS && /Mac/i.test(ua);
+      var isWindows = /Win/i.test(ua);
+      var isLinux = !isAndroid && /Linux|X11|CrOS/i.test(ua);
+
+      var pick = isIOS || isAndroid || isLinux ? "dl-web"
+               : isMac ? "dl-mac"
+               : isWindows ? "dl-windows"
+               : null;
+
+      var reason = isIOS ? "Detected iPhone or iPad"
+                 : isAndroid ? "Detected Android"
+                 : isLinux ? "Detected Linux or ChromeOS"
+                 : isMac ? "Detected macOS. One file for Apple Silicon and Intel"
+                 : isWindows ? "Detected Windows"
+                 : "";
+
+      // On a phone the web app is not a consolation prize, it is the product, and
+      // "Open the web app" buries the thing people actually want. Lead with the
+      // install, and hand over to /app/?install=1 so the walkthrough is already
+      // open when they land. On iOS that walkthrough is the only install path
+      // there is, since Apple exposes no API for it.
+      if (isIOS || isAndroid) {
+        var webLink = document.getElementById("web-link");
+        if (webLink) {
+          webLink.href = "/app/?install=1";
+          webLink.className = "btn";
+          webLink.textContent = isIOS ? "Install on your iPhone" : "Install on your phone";
+        }
+        var installNote = document.getElementById("web-install-note");
+        if (installNote) {
+          installNote.innerHTML = isIOS
+            ? "Two taps: <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Tiro shows " +
+              "you where. Use <strong>Safari</strong>, the only iPhone browser Apple lets add apps."
+            : "One tap. Your browser will ask to add Tiro to your home screen.";
+        }
+      }
+
+      if (!pick) return;
+
+      var chosen = document.getElementById(pick);
+      chosen.classList.add("suggested");
+      var note = chosen.querySelector(".detected");
+      if (note) note.textContent = reason;
+
+      // move the match first, and fold the others behind a disclosure
+      var grid = document.getElementById("downloads");
+      grid.insertBefore(chosen, grid.firstChild);
+      var others = document.getElementById("other-platforms");
+      if (others) {
+        others.hidden = false;
+        Array.prototype.forEach.call(grid.querySelectorAll(".dl"), function (card) {
+          if (card !== chosen) others.querySelector(".other-grid").appendChild(card);
+        });
+      }
+
+      // Windows gets two extra touches, both drawn from client hints, which only
+      // Chromium browsers answer. Everything degrades to the x64 download.
+      if (isWindows && data && data.getHighEntropyValues) {
+        data.getHighEntropyValues(["architecture", "platformVersion"]).then(function (h) {
+          // Windows 11 reports platformVersion major >= 13; 10 reports lower.
+          var major = parseInt((h.platformVersion || "0").split(".")[0], 10);
+          if (major > 0 && major < 13) {
+            var win10 = document.getElementById("win10-note");
+            if (win10) win10.hidden = false;
+          }
+          // ARM machines run the x64 build under emulation; offer the native one.
+          if (h.architecture === "arm") {
+            var link = document.getElementById("win-download");
+            if (link) {
+              link.href = link.href.replace("Tiro-Windows-x64.exe", "Tiro-Windows-arm64.exe");
+              link.textContent = "Download for Windows on ARM";
+              var armNote = document.getElementById("win-arm-note");
+              if (armNote) armNote.hidden = false;
+            }
+          }
+        }).catch(function () { /* keep the x64 default */ });
+      }
+    })();
+  </script>
+</body>
+</html>

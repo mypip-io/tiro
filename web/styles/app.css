@@ -1,0 +1,1098 @@
+/* Tiro PWA, "Forum" direction: warm paper, dark ink, one clay accent, serif
+ * display. Colour comes from tokens.css, generated out of
+ * shared/design-tokens.json. This file names only the semantic tokens (--bg,
+ * --surface, --accent…), which is what lets light and dark share one stylesheet.
+ *
+ * Type rule: the serif carries display type and anything the user dictated; the
+ * sans carries the interface; the mono is reserved for figures you might read
+ * off or compare: the timer, timestamps, prices, the version. Setting labels
+ * and buttons in mono is what made the app read like a terminal.
+ */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* author display values (flex etc.) must never override the hidden attribute */
+[hidden] { display: none !important; }
+
+:root {
+  /* one 4px rhythm, so nothing is aligned by eye */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  --content: 640px;
+  --gutter: 16px;
+  /* every fixed edge measures itself from here rather than guessing */
+  --tabbar-h: 62px;
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+}
+
+/* The centred column, as one expression: the same gutter on the header, the
+   content and the tab bar, so nothing is a pixel out of line with anything. */
+.pad-x, .app-head, main, .tabbar-inner {
+  padding-inline: max(var(--gutter), calc((100% - var(--content)) / 2), env(safe-area-inset-left));
+}
+
+a { color: var(--accent-strong); text-underline-offset: 2px; }
+a:hover { color: var(--accent-deep); }
+
+/* Visible only to assistive technology. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* One focus ring everywhere, including links and the talk button. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+
+.app-head {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  padding-top: calc(var(--s3) + env(safe-area-inset-top));
+  padding-bottom: var(--s3);
+  background: var(--bg-chrome);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s var(--ease);
+}
+/* the rule appears only once there is something scrolled under it */
+.app-head.is-scrolled { border-bottom-color: var(--border-subtle-c); }
+
+.brand { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.brand .mark { width: 24px; height: 24px; color: var(--accent); flex: none; }
+.app-head h1 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--text-strong);
+  letter-spacing: 0.01em;
+}
+
+/* The status chip: a dot you can read at a glance, and the word beside it for
+   everyone who cannot see colour. role="status" makes it audible too. */
+.status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+.status.recording { color: var(--accent-strong); }
+.status.recording::before {
+  opacity: 1;
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+.install-cta { flex: none; }
+
+/* ---------- layout ---------- */
+
+main {
+  padding-top: var(--s2);
+  padding-bottom: calc(var(--tabbar-h) + var(--s5) + env(safe-area-inset-bottom));
+}
+
+.view { display: none; }
+.view.active { display: block; animation: view-in 0.22s var(--ease); }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* The record view owns the screen: the button sits in the middle of whatever is
+   left over rather than clinging to the top of a mostly empty page. */
+#view-record.active {
+  display: flex;
+  flex-direction: column;
+  /* the whole group (button, live text, result) is what gets centred, so a
+     transcript appearing does not shove the card down onto the tab bar */
+  justify-content: center;
+  /* the viewport, less the header and less what main already reserves for the
+     tab bar: anything else double-counts and drops the button off centre */
+  min-height: calc(100dvh - 56px - var(--s2) - var(--tabbar-h) - var(--s5)
+    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+/* On first run the setup card is the task, and holding the button to the middle
+   of a full screen only pushes it under the tab bar. Let the page be as tall as
+   it needs to be until there is a key. */
+body.needs-setup #view-record.active { min-height: 0; }
+body.needs-setup .stage { padding: var(--s4) 0 0; }
+.setup p, .setup li { font-size: 15px; }
+
+.view-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: var(--s3) 0 var(--s2);
+}
+.view-head h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 23px;
+  color: var(--text-strong);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--s4);
+  margin: var(--s3) 0;
+  box-shadow: var(--shadow-1);
+}
+.card > * + * { margin-top: var(--s2); }
+.card h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 19px;
+  color: var(--text-strong);
+}
+.card ol { padding-left: var(--s5); display: grid; gap: var(--s1); }
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 22px;
+}
+
+/* Small caps labels: the sans, not the mono. Same job, half the noise.
+   Named specifically enough to beat `.card h3` above, because a card's section
+   label is a heading and must not inherit the display serif at 19px. */
+.caps, .card h3.caps, .card-head h3.caps {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.hint { font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
+.footnote { margin-top: var(--s4); }
+/* figures, not labels: the mono earns its place here */
+.mono, .timer, .version, .history-entry time, .compare-row .val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.version { font-size: 11.5px; letter-spacing: 0.04em; color: var(--text-muted); }
+
+.row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.toolbar { margin-top: var(--s4); }
+
+/* ---------- controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1;
+  min-height: 40px;
+  padding: 0 15px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.08s var(--ease);
+}
+.btn svg { width: 17px; height: 17px; flex: none; }
+.btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.btn:active { background: var(--surface-active); transform: translateY(1px); }
+.btn[disabled] { opacity: 0.55; cursor: default; transform: none; }
+
+.btn-accent {
+  color: var(--text-on-accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  font-weight: 600;
+}
+.btn-accent:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+.btn-accent:active { background: var(--accent-fill-hover); }
+.btn.danger { color: var(--bad-fg); }
+.btn.danger:hover { border-color: var(--bad-fg); background: var(--bad-bg); }
+
+/* A button that has answered. It stops being the loudest thing on the card,
+   because the next thing to do is not press it again, but it keeps its size and
+   its border so the row does not move under the finger that just used it.
+   Beats .btn-accent, which sets all three of these. */
+.btn.is-done, .btn.btn-accent.is-done {
+  color: var(--ok-fg);
+  background: var(--ok-bg);
+  border-color: var(--ok-bg);
+  animation: done-pop 0.2s var(--ease);
+}
+.btn.btn-accent.is-done:hover { background: var(--ok-bg); border-color: var(--ok-fg); }
+/* Replayed on every press, so pressing an already-copied button is still
+   answered by something, even though the word does not change. */
+@keyframes done-pop { from { transform: scale(0.94); } to { transform: none; } }
+
+/* the header chip: smaller than a button, still a 32px target */
+.btn-pill {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 0 14px;
+  color: var(--accent-strong);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s var(--ease);
+}
+.btn-pill:hover { background: var(--accent-soft); }
+/* iOS: this is the difference between a bookmark and an app, and between
+ * keeping your API key and losing it to Safari's seven-day storage sweep. It
+ * gets to look like an action rather than a chip. */
+.install-cta.strong {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--text-on-accent);
+}
+.install-cta.strong:hover { background: var(--accent-fill-hover); }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--text); }
+.icon-btn.is-done { color: var(--ok-fg); }
+.icon-btn.danger:hover { color: var(--bad-fg); background: var(--bad-bg); }
+
+/* 16px is the floor that stops mobile Safari zooming the viewport when a field
+   takes focus, and it does not zoom back out on blur. Must come after the
+   `font` shorthand, which resets font-size. */
+input[type="password"], input[type="search"], input[type="text"], select {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+input::placeholder { color: var(--text-muted); opacity: 0.85; }
+input:hover, select:hover { border-color: var(--border-strong); }
+input:focus, select:focus { border-color: var(--accent); }
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+select {
+  width: auto;
+  min-width: 170px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.field-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* a field and its button sit on one line while there is room for both; `width:
+   100%` on the input alone would push every button onto a line of its own */
+/* min-width, because a flex item's automatic minimum is its *intrinsic* one,
+   and for an input that is the browser's default 20-character size, which is
+   what pushed every Save button onto a line of its own. */
+.field-row > input, .field-row > select { flex: 1 1 190px; width: auto; min-width: 132px; }
+.field-row > label { font-size: 13.5px; color: var(--text-muted); flex: none; }
+.field-row .btn { min-height: 44px; }
+.field-wrap { position: relative; flex: 1 1 190px; min-width: 132px; display: flex; }
+.field-wrap input { padding-right: 44px; }
+.field-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+
+.badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  white-space: nowrap;
+}
+.badge.bad { background: var(--bad-bg); color: var(--bad-fg); }
+.badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s2) 0;
+  cursor: pointer;
+}
+.toggle-text { display: grid; gap: 2px; }
+.toggle-text .hint { display: block; }
+
+/* The Canadian ruleset, shown rather than asserted. A spelling pass that rewrites
+   what you said has to be able to show you exactly what it rewrites, or the only
+   way to find out is to be surprised by it mid-sentence. Collapsed by default
+   because it is ninety-odd lines and nobody reads it twice. */
+.rules { margin-top: var(--s2); }
+.rules summary {
+  cursor: pointer;
+  /* 44px, like every other target: a disclosure triangle is still a control. */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.rules summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rule-list {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px var(--s3);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+/* A real switch: 46×28, which is a comfortable thumb target, and it still
+   reports itself to assistive technology as the checkbox it is. */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  min-height: 28px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  transition: transform 0.18s var(--ease);
+}
+.switch:checked { background: var(--accent-fill); border-color: var(--accent-fill); }
+.switch:checked::after { transform: translateX(20px); background: #fff; }
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; }
+  .switch:checked { background: Highlight; }
+}
+
+/* ---------- the talk button ---------- */
+
+.stage {
+  --talk-size: clamp(168px, 46vw, 200px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  flex: none;
+  padding: var(--s5) 0;
+}
+.talk-wrap {
+  position: relative;
+  width: var(--talk-size);
+  height: var(--talk-size);
+  flex: none;
+}
+.halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* its own token: the tint that reads as a glow on paper is invisible on a
+     near-black page, so light and dark each name their own */
+  background: var(--halo);
+  transform: scale(1);
+  opacity: 0;
+  /* No CSS transition. app.js writes opacity and transform every animation
+     frame and smooths the value itself; a transition on top of that re-targets
+     60 times a second and never arrives, which is what made the pulse smear. */
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.talk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(120% 120% at 50% 0%, var(--surface) 40%, var(--surface-sunken) 100%);
+  color: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  cursor: pointer;
+  /* iOS: no double-tap zoom, no selection callout during dictation */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-2);
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease),
+    color 0.2s var(--ease), transform 0.12s var(--ease);
+}
+.talk:hover { border-color: var(--border-strong); }
+.talk:active { transform: scale(0.985); }
+.talk-mark { width: 58px; height: 58px; pointer-events: none; }
+.talk span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.talk.recording {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill-hover);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-3);
+}
+.talk.recording span { color: var(--clay-100); }
+.talk.transcribing { color: var(--text-muted); }
+.talk.transcribing .talk-mark { animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* One slot for whichever of the hint and the timer is showing, so the layout
+   does not jump the instant recording starts. */
+.stage-meta {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.stage-meta > * { grid-area: 1 / 1; }
+.stage .hint { max-width: 32ch; transition: opacity 0.2s var(--ease); }
+/* The hint fades rather than being removed: it is the button's description, and
+   a description that vanishes mid-take is one a screen reader can no longer
+   reach. Invisible, still announced. */
+/* pointer-events matters now that Discard shares this slot: the hint is still
+   laid out at full size on top of it, so an invisible paragraph was swallowing
+   every click aimed at the button underneath. */
+.stage .hint.is-faded { opacity: 0; pointer-events: none; }
+.timer { font-size: 17px; font-weight: 600; color: var(--accent-strong); }
+
+/* Timer and Discard share the hint's slot, so the page still does not reflow
+   when a take starts. The row is centred as a unit and the timer keeps a fixed
+   width, or Discard would slide sideways every time the clock ticks past a
+   wider digit and become a moving target under a thumb. */
+.take-meta { display: flex; align-items: center; justify-content: center; gap: var(--s3); }
+.take-meta .timer { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.take-meta .timer.is-blank { visibility: hidden; }
+.discard {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  min-height: 32px;
+  padding: 0 11px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-subtle-c);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.discard:hover { color: var(--bad-fg); border-color: var(--bad-fg); background: var(--bad-bg); }
+.discard kbd {
+  font: inherit;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  background: var(--surface-active);
+}
+/* The shortcut is the real affordance on a desktop and dead weight on a phone,
+   where there is no Esc key to press. */
+@media (pointer: coarse) { .discard kbd { display: none; } }
+
+/* ---------- live transcript + result ---------- */
+
+.live {
+  margin: 0 0 var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle-c);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.live .interim { color: var(--text-muted); display: inline; }
+.live p { display: inline; }
+
+.result-text {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--text-strong);
+}
+.result .row { margin-top: var(--s3); }
+
+/* ---------- history ---------- */
+
+.search { position: relative; display: flex; align-items: center; }
+.search input { padding-left: 42px; padding-right: 44px; }
+.search-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.search-clear { position: absolute; right: 4px; }
+
+.history-list { margin-top: var(--s2); }
+.history-day {
+  position: sticky;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 1;
+  margin: var(--s4) 0 var(--s2);
+  padding: var(--s1) 0;
+  background: var(--bg);
+}
+/* The transcript gets the full width, since it is the thing you came to read,
+   and the timestamp and the actions sit under it on one line. Squeezing a
+   two-column layout onto a phone left the text wrapping every four words. */
+.history-entry {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--s3) var(--s4) var(--s2);
+  margin: var(--s2) 0;
+  display: grid;
+  gap: var(--s1);
+  box-shadow: var(--shadow-1);
+  transition: border-color 0.15s var(--ease);
+}
+.history-entry:hover { border-color: var(--border-strong); }
+.history-entry .text {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  line-height: 1.45;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+.history-entry .meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.history-entry time { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.history-entry .actions { display: flex; gap: 2px; margin-right: -6px; }
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  text-align: center;
+  max-width: 34ch;
+  margin: var(--s6) auto;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.empty-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+/* ---------- usage ---------- */
+
+/* Three across on a phone, three across on a desktop: the figures are short,
+   and a 2 + 1 orphan row is what a blind minmax() gives you. */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+  gap: var(--s2);
+}
+.card.stat { display: flex; flex-direction: column; gap: 2px; margin: var(--s3) 0 0; }
+.card.stat > * + * { margin-top: 0; }
+.card.stat strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-strong);
+}
+
+.daily-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 74px;
+  margin-top: var(--s3);
+}
+.daily-bars .bar {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 3px;
+  background: var(--track-fill);
+  transition: height 0.3s var(--ease);
+}
+.daily-bars .bar.peak { background: var(--accent-fill); }
+.daily-bars .bar.future, .daily-bars .bar.zero { background: var(--track); }
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.compare { display: grid; gap: var(--s2); margin-top: var(--s3); }
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 8rem) 1fr auto;
+  gap: var(--s3);
+  align-items: center;
+}
+.compare-row .name { font-size: 13px; color: var(--text-muted); }
+.compare-row.tiro .name { font-weight: 600; color: var(--text-strong); }
+.compare-row .track {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+.compare-row .fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--track-fill);
+  min-width: 3px;
+}
+.compare-row.tiro .fill { background: var(--accent-fill); }
+.compare-row .val { font-size: 12.5px; color: var(--text-muted); text-align: right; min-width: 4.5ch; }
+.compare-row.tiro .val { color: var(--text-strong); font-weight: 600; }
+
+/* ---------- toast ---------- */
+
+/* Centred with auto margins rather than `left: 50%` and a transform, which is
+   what it was and which capped it at half the screen: a fixed box with `left`
+   set and `right: auto` shrinks to fit the space *after* that left edge, so the
+   available width was 50vw and the 420px max-width could never be reached. The
+   transform moved the box afterwards without changing what it had been sized
+   against, so "Recording. Tap the button when you're done" wrapped to three
+   lines inside a 195px pill on a phone. Both edges pinned and `width:
+   fit-content` size it against the whole viewport instead. */
+.toast {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  bottom: calc(var(--tabbar-h) + var(--s4) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  /* Half the height of a single-line toast, so that one is still exactly the
+     pill it always was, and a message long enough to wrap is a rounded panel
+     rather than a stadium with its first and last lines inside the curve. */
+  border-radius: 18px;
+  padding: 7px 10px 7px 18px;
+  font-size: 14px;
+  max-width: min(92vw, 420px);
+  box-shadow: var(--shadow-3);
+  z-index: 30;
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0.2s;
+}
+/* The 18px inset on the left is balanced on the right by the dismiss button,
+   which reaches past the padding to sit against the edge. A plain message has
+   no such button, so it takes that padding back rather than running to 10px
+   from the edge, which is what made a wrapped message look crowded. */
+.toast:not(.is-offer) { padding-right: 18px; }
+.toast[data-open="true"] { opacity: 1; visibility: visible; transform: none; }
+.toast[data-open="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+/* An offer, not an announcement: a toast that carries one has to stay put and
+   be reachable, so it does not time out and the button is a real target. */
+.toast-action {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--clay-300);
+  background: transparent;
+  border: 1px solid rgba(244, 238, 226, 0.28);
+  border-radius: var(--radius-pill);
+  /* 44px, like every other control: these two are the only things you can press
+     in an update offer, and on a phone they are the ones being pressed. */
+  min-height: 44px;
+  padding: 0 15px;
+  margin-left: var(--s1);
+  cursor: pointer;
+  flex: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.toast-action:hover { background: rgba(244, 238, 226, 0.1); }
+.toast-dismiss { width: 44px; height: 44px; color: var(--toast-fg); opacity: 0.7; margin-right: -8px; }
+.toast-dismiss:hover { background: rgba(244, 238, 226, 0.12); color: var(--toast-fg); opacity: 1; }
+.toast-dismiss svg { width: 15px; height: 15px; }
+.toast-action:focus-visible { outline: 2px solid var(--clay-300); outline-offset: 2px; }
+.toast .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gilt-500); flex: none; }
+.toast .dot.ok { background: var(--green-300); }
+.toast .dot.bad { background: var(--red-300); }
+
+/* ---------- tab bar ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  gap: var(--s1);
+  background: var(--bg-chrome);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border-top: 1px solid var(--border-subtle-c);
+  padding: 6px max(var(--s2), env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))
+    max(var(--s2), env(safe-area-inset-right));
+}
+.tab {
+  flex: 1 1 0;
+  max-width: 128px;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  color: var(--text-muted);
+  font: inherit;
+  padding: 2px;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the pill lives behind the icon, so the active tab reads at a glance and the
+   label underneath never has to shout in a smaller size */
+.tab-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.tab svg { width: 21px; height: 21px; }
+.tab-label {
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent-strong); }
+.tab.active .tab-icon { background: var(--accent-soft); }
+.tab.active .tab-label { font-weight: 650; }
+
+/* ---------- install sheet ---------- */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+  padding: var(--s4);
+  padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+  animation: fade-in 0.2s var(--ease);
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sheet-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: var(--s5) var(--s5) var(--s4);
+  width: 100%;
+  max-width: 440px;
+  max-height: 84vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-3);
+  animation: sheet-in 0.26s var(--ease);
+}
+@keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-panel:focus { outline: none; } /* focused only so screen readers land here */
+.sheet-panel h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  color: var(--text-strong);
+  margin-bottom: var(--s2);
+}
+/* A drawing of Safari's own toolbar, so "tap Share" is something you can match
+ * against your screen rather than a name you have to already know. On iPhone
+ * the real bar is directly below this sheet, which is what the arrow points at. */
+.toolbar-figure { margin: var(--s4) 0 2px; display: grid; justify-items: center; gap: var(--s1); }
+.safari-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--s1);
+  width: 100%;
+  max-width: 320px;
+  padding: 7px var(--s3);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+}
+.sb-slot { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--text-muted); }
+.sb-slot svg { width: 21px; height: 21px; }
+.sb-slot.target {
+  color: var(--text-on-accent);
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.sb-url {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle-c);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+}
+.toolbar-figure figcaption {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 30ch;
+}
+.toolbar-figure .point {
+  display: block;
+  color: var(--accent);
+  animation: nudge 1.6s ease-in-out infinite;
+}
+.toolbar-figure .point svg { display: block; width: 20px; height: 20px; margin-inline: auto; }
+.toolbar-figure.ipad .point { animation-name: nudge-up; }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes nudge-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+.install-steps { margin: var(--s4) 0 var(--s1); padding-left: var(--s5); display: grid; gap: var(--s3); font-size: 15px; }
+.install-steps li { line-height: 1.5; }
+.install-steps .glyph {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+  margin: 0 1px;
+  color: var(--accent-strong);
+}
+.sheet .row { justify-content: flex-end; margin-top: var(--s4); }
+
+/* ---------- share sheet ---------- */
+
+/* The transcript in the face it was dictated in, so what is about to be sent is
+   something you can check rather than take on trust. Three lines: enough to
+   recognise, few enough that the targets stay above the fold on a phone. */
+.share-preview {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle-c);
+  border-radius: var(--radius-button);
+  padding: var(--s3);
+  margin-top: var(--s3);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.share-targets { display: grid; gap: 2px; margin-top: var(--s4); }
+.share-target {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s2);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s var(--ease);
+}
+.share-target:hover { background: var(--surface-hover); }
+.share-target:active { background: var(--surface-active); }
+.share-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 11px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+.share-icon svg { width: 20px; height: 20px; }
+.share-lines { display: grid; gap: 1px; min-width: 0; }
+.share-name { font-size: 15px; font-weight: 550; }
+.share-lines .hint { display: block; }
+
+/* ---------- wider screens ---------- */
+
+@media (min-width: 700px) {
+  :root { --content: 680px; --gutter: 24px; --tabbar-h: 74px; }
+
+  /* Off the phone the bar stops being a strip along the bottom edge and becomes
+     a floating control: centred, on its own, out of the way of the reading
+     column. Icon and label sit side by side, where there is room for both. */
+  .tabbar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: var(--s5);
+    width: auto;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-3);
+  }
+  .tab {
+    flex-direction: row;
+    gap: var(--s2);
+    min-height: 44px;
+    min-width: 118px;
+    max-width: none;
+    padding: 0 var(--s4);
+    border-radius: var(--radius-pill);
+  }
+  .tab-icon { width: auto; height: auto; background: none !important; }
+  .tab-label { font-size: 13px; }
+  .tab.active { background: var(--accent-soft); }
+
+  .toast { bottom: calc(var(--tabbar-h) + var(--s5) + env(safe-area-inset-bottom)); }
+  .sheet { align-items: center; }
+  .stage { --talk-size: 208px; }
+}
+
+/* ---------- motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
